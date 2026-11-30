@@ -27,7 +27,27 @@ function collectPage(){
   };
 }
 
+function isVideoPlaying(){
+  return [...document.querySelectorAll("video")].some(video=>!video.paused&&!video.ended&&video.readyState>=2);
+}
+
+function watchVideo(video){
+  if(video.dataset.rikkeiAudioWatcher) return;
+  video.dataset.rikkeiAudioWatcher="1";
+  const update=()=>chrome.runtime.sendMessage({
+    type:"RIKKEI_VIDEO_PLAYBACK",
+    playing:isVideoPlaying()
+  }).catch(()=>{});
+  ["play","playing","pause","ended","emptied"].forEach(event=>video.addEventListener(event,update));
+}
+
+document.querySelectorAll("video").forEach(watchVideo);
+new MutationObserver(()=>{
+  document.querySelectorAll("video").forEach(watchVideo);
+}).observe(document.documentElement,{childList:true,subtree:true});
+
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   if(message?.type==="RIKKEI_COLLECT_PAGE") sendResponse(collectPage());
+  if(message?.type==="RIKKEI_VIDEO_STATE") sendResponse({playing:isVideoPlaying()});
   return true;
 });
