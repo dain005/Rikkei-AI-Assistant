@@ -7,6 +7,9 @@ const answerBox=document.getElementById("answer");
 const messageBox=document.getElementById("message");
 const pageStatus=document.getElementById("pageStatus");
 const copyAnswerButton=document.getElementById("copyAnswer");
+const startRecordingButton=document.getElementById("startRecording");
+const stopRecordingButton=document.getElementById("stopRecording");
+const recordStatus=document.getElementById("recordStatus");
 let lessonContext="";
 
 function setMessage(value){messageBox.textContent=value}
@@ -33,21 +36,62 @@ saveKeyButton.addEventListener("click",async()=>{
   setMessage("Đã lưu API key trên trình duyệt này.");
 });
 
+startRecordingButton.addEventListener("click",async()=>{
+  try{
+    const apiKey=await getApiKey();
+    if(!apiKey) throw new Error("Hãy nhập và lưu OpenAI API key trước.");
+    startRecordingButton.disabled=true;
+    setMessage("Đang khởi tạo thu âm thanh tab...");
+    const result=await chrome.runtime.sendMessage({type:"RIKKEI_START_CAPTURE",apiKey});
+    if(!result?.ok) throw new Error(result?.error||"Không thể bắt đầu ghi âm.");
+    recordStatus.textContent="Đang nghe video";
+    stopRecordingButton.disabled=false;
+    setMessage("Đang thu âm. Hãy phát video bài giảng, sau đó nhấn Dừng và phiên âm.");
+  }catch(error){setMessage(error.message);startRecordingButton.disabled=false}
+});
+
+stopRecordingButton.addEventListener("click",async()=>{
+  stopRecordingButton.disabled=true;
+  recordStatus.textContent="Đang phiên âm...";
+  setMessage("Đang hoàn tất bản ghi và gửi âm thanh để phiên âm. Đừng đóng Chrome.");
+  try{
+    const result=await chrome.runtime.sendMessage({type:"RIKKEI_STOP_CAPTURE"});
+    if(!result?.ok) throw new Error(result?.error||"Không thể dừng bản ghi.");
+    startRecordingButton.disabled=false;
+  }catch(error){setMessage(error.message);recordStatus.textContent="Có lỗi";startRecordingButton.disabled=false}
+});
+
+chrome.runtime.onMessage.addListener(message=>{
+  if(message?.type==="RIKKEI_TRANSCRIPTION_DONE"){
+    recordStatus.textContent="Đã có transcript";
+    stopRecordingButton.disabled=true;
+    startRecordingButton.disabled=false;
+    if(message.transcript){
+      chrome.storage.local.set({latestTranscript:message.transcript});
+      lessonContext+="\n\nBẢN PHIÊN ÂM VIDEO:\n"+message.transcript;
+      pageStatus.textContent="Đã có transcript video";
+      setMessage("Đã phiên âm video. Anh có thể đặt câu hỏi về nội dung bài giảng.");
+    }else setMessage(message.error||"Không nhận được transcript.");
+  }
+});
+
 readPageButton.addEventListener("click",async()=>{
   setBusy(readPageButton,true,"Đang đọc...");
   setMessage("Đang thu thập nội dung trang LMS...");
   try{
     const data=await getPageData();
+    const saved=await chrome.storage.local.get("latestTranscript");
     lessonContext=[
       "TIÊU ĐỀ: "+data.title,
       "URL: "+data.url,
       "NỘI DUNG BÀI HỌC:",
       data.pageText,
-      data.captions?"PHỤ ĐỀ VIDEO:\n"+data.captions:""
+      data.captions?"PHỤ ĐỀ VIDEO:\n"+data.captions:"",
+      saved.latestTranscript?"BẢN PHIÊN ÂM VIDEO:\n"+saved.latestTranscript:""
     ].filter(Boolean).join("\n\n");
     pageStatus.textContent=lessonContext.length+" ký tự đã đọc";
     if(data.selectedText&&!questionInput.value.trim()) questionInput.value=data.selectedText;
-    setMessage("Đã đọc nội dung trang. Anh có thể đặt câu hỏi.");
+    setMessage("Đã đọc nội dung trang và transcript đã lưu. Anh có thể đặt câu hỏi.");
   }catch(error){setMessage(error.message)}
   finally{setBusy(readPageButton,false)}
 });
@@ -59,8 +103,8 @@ async function askAI(){
   if(!question&&!lessonContext) throw new Error("Hãy đọc bài học hoặc nhập câu hỏi trước.");
   const prompt=[
     "Bạn là trợ lý học tập trên LMS Rikkei. Trả lời bằng tiếng Việt, rõ ràng và dễ hiểu.",
-    "Với câu hỏi trắc nghiệm luyện tập, hãy nêu đáp án đề xuất và giải thích vì sao đúng, vì sao lựa chọn khác chưa phù hợp.",
-    "Nếu thiếu dữ kiện, hãy nói rõ, không tự bịa. Chỉ hỗ trợ học và luyện tập, không tự động nộp bài thi chính thức.",
+    "Dựa vào transcript và tài liệu được cung cấp để giải thích. Nếu có câu hỏi trắc nghiệm luyện tập, nêu đáp án đề xuất và giải thích. Nếu thiếu dữ kiện, nói rõ, không tự bịa.",
+    "Chỉ hỗ trợ học và luyện tập, không tự động nộp bài thi chính thức.",
     "",
     "NGỮ CẢNH BÀI HỌC:",
     lessonContext||"(Chưa đọc được nội dung bài học.)",
