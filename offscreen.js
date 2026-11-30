@@ -8,8 +8,8 @@ function notifyPopup(message){
   chrome.runtime.sendMessage(message).catch(()=>{});
 }
 
-async function startCapture(streamId,key){
-  if(recorder?.state==="recording") throw new Error("Đang có một phiên thu âm.");
+async function startCapture(streamId,key,playing){
+  if(recorder&&(recorder.state==="recording"||recorder.state==="paused")) throw new Error("Đang có một phiên thu âm.");
   apiKey=key;
   recordedChunks=[];
   mediaStream=await navigator.mediaDevices.getUserMedia({
@@ -35,6 +35,7 @@ async function startCapture(streamId,key){
   };
   recorder.onstop=transcribeRecording;
   recorder.start(1000);
+  if(!playing) recorder.pause();
   return {ok:true};
 }
 
@@ -73,13 +74,21 @@ async function transcribeRecording(){
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   if(message?.target!=="offscreen") return;
   if(message.type==="RIKKEI_OFFSCREEN_START"){
-    startCapture(message.streamId,message.apiKey)
+    startCapture(message.streamId,message.apiKey,message.playing)
       .then(sendResponse)
       .catch(error=>sendResponse({ok:false,error:error.message}));
     return true;
   }
+  if(message.type==="RIKKEI_OFFSCREEN_PAUSE"){
+    if(recorder?.state==="recording") recorder.pause();
+    return false;
+  }
+  if(message.type==="RIKKEI_OFFSCREEN_RESUME"){
+    if(recorder?.state==="paused") recorder.resume();
+    return false;
+  }
   if(message.type==="RIKKEI_OFFSCREEN_STOP"){
-    if(!recorder||recorder.state!=="recording"){
+    if(!recorder||(recorder.state!=="recording"&&recorder.state!=="paused")){
       sendResponse({ok:false,error:"Hiện không có phiên thu âm nào đang chạy."});
       return;
     }
