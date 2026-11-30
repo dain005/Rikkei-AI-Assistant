@@ -6,7 +6,7 @@ Chrome Extension Manifest V3 hỗ trợ học tập trên LMS Rikkei.
 
 - Đọc văn bản đang hiển thị trên trang LMS.
 - Đọc phụ đề video từ HTML5 text track nếu trang cung cấp.
-- Thu âm thanh của tab Chrome khi người dùng chủ động bật.
+- Sau khi người dùng chủ động bật, tự nhận diện video HTML5 phát/tạm dừng và chỉ ghi âm trong lúc video đang chạy.
 - Khi người dùng dừng, tự gửi bản ghi đến OpenAI Audio Transcriptions API để chuyển lời giảng thành văn bản.
 - Dùng transcript cùng nội dung LMS để AI tóm tắt, phân tích và giải thích.
 - Lưu API key trong Chrome Storage trên trình duyệt cá nhân.
@@ -25,7 +25,7 @@ Chrome Extension Manifest V3 hỗ trợ học tập trên LMS Rikkei.
 
 ## Cách thu âm
 
-- Người dùng phải chủ động bấm bắt đầu và dừng; extension không tự ghi âm khi chưa được bật.
+- Người dùng phải chủ động bấm bắt đầu và dừng; extension không tự ghi âm khi chưa được bật. Sau khi bật, extension tự tạm dừng/tiếp tục thu âm theo trạng thái phát video HTML5.
 - Âm thanh được thu từ tab Chrome hiện tại, không tải video gốc.
 - Video nên được phát trong cùng tab LMS đang mở extension.
 - Bản ghi được gửi đến OpenAI để phiên âm bằng model `gpt-4o-mini-transcribe`.
