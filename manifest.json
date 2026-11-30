@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Rikkei AI Learning Assistant",
+  "version": "0.1.0",
+  "description": "Trợ lý học tập trên LMS Rikkei.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://lms-student.rikkei.edu.vn/*", "https://api.openai.com/*"],
+  "action": {
+    "default_title": "Rikkei AI Assistant",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://lms-student.rikkei.edu.vn/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
