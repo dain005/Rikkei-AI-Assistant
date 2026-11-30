@@ -15,9 +15,18 @@
       <p class="hint">Key được lưu trong Chrome trên máy này. Không chia sẻ hoặc commit key lên GitHub.</p>
     </section>
     <section class="card">
+      <div class="section-heading"><h2>Video bài giảng</h2><span id="recordStatus" class="status">Chưa ghi âm</span></div>
+      <p class="hint">Mở video trên LMS rồi bật ghi âm. Extension thu âm thanh của tab hiện tại, giữ video phát bình thường. Khi dừng, AI tự chuyển lời giảng thành văn bản.</p>
+      <div class="video-actions">
+        <button id="startRecording" class="primary">Bắt đầu nghe video</button>
+        <button id="stopRecording" class="secondary" disabled>Dừng và phiên âm</button>
+      </div>
+      <p class="hint">Chỉ ghi âm khi anh chủ động bật. Bản ghi được gửi đến OpenAI để phiên âm; giới hạn tệp tối đa 25 MB.</p>
+    </section>
+    <section class="card">
       <div class="section-heading"><h2>Nội dung bài học</h2><span id="pageStatus" class="status">Chưa đọc</span></div>
       <button id="readPage" class="primary">Đọc nội dung trang LMS</button>
-      <p class="hint">Đọc văn bản hiển thị và phụ đề video nếu LMS cung cấp phụ đề có thể truy cập.</p>
+      <p class="hint">Đọc văn bản hiển thị, phụ đề truy cập được và transcript video đã phiên âm.</p>
     </section>
     <section class="card">
       <label for="question">Câu hỏi cần hỗ trợ</label>
