@@ -1,4 +1,5 @@
 let offscreenReady;
+let captureTabId=null;
 
 async function ensureOffscreen(){
   const url=chrome.runtime.getURL("offscreen.html");
@@ -21,23 +22,35 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
       try{
         const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
         if(!tab?.id) throw new Error("Không tìm thấy tab đang mở.");
+        const videoState=await chrome.tabs.sendMessage(tab.id,{type:"RIKKEI_VIDEO_STATE"}).catch(()=>({playing:true}));
         const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
         await ensureOffscreen();
         const result=await chrome.runtime.sendMessage({
           target:"offscreen",
           type:"RIKKEI_OFFSCREEN_START",
           streamId,
-          apiKey:message.apiKey
+          apiKey:message.apiKey,
+          playing:videoState.playing
         });
         if(!result?.ok) throw new Error(result?.error||"Không khởi tạo được luồng âm thanh.");
+        captureTabId=tab.id;
         sendResponse({ok:true});
-      }catch(error){sendResponse({ok:false,error:error.message})}
+      }catch(error){captureTabId=null;sendResponse({ok:false,error:error.message})}
     })();
     return true;
   }
+  if(message?.type==="RIKKEI_VIDEO_PLAYBACK"&&sender.tab?.id===captureTabId){
+    chrome.runtime.sendMessage({
+      target:"offscreen",
+      type:message.playing?"RIKKEI_OFFSCREEN_RESUME":"RIKKEI_OFFSCREEN_PAUSE"
+    }).catch(()=>{});
+  }
   if(message?.type==="RIKKEI_STOP_CAPTURE"){
     chrome.runtime.sendMessage({target:"offscreen",type:"RIKKEI_OFFSCREEN_STOP"})
-      .then(result=>sendResponse(result||{ok:false,error:"Không nhận được phản hồi từ bộ thu âm."}))
+      .then(result=>{
+        if(result?.ok) captureTabId=null;
+        sendResponse(result||{ok:false,error:"Không nhận được phản hồi từ bộ thu âm."});
+      })
       .catch(error=>sendResponse({ok:false,error:error.message}));
     return true;
   }
