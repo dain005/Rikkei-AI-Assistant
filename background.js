@@ -34,21 +34,30 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
         });
         if(!result?.ok) throw new Error(result?.error||"Không khởi tạo được luồng âm thanh.");
         captureTabId=tab.id;
+        await chrome.storage.session.set({rikkeiCaptureTabId:tab.id});
         sendResponse({ok:true});
       }catch(error){captureTabId=null;sendResponse({ok:false,error:error.message})}
     })();
     return true;
   }
-  if(message?.type==="RIKKEI_VIDEO_PLAYBACK"&&sender.tab?.id===captureTabId){
-    chrome.runtime.sendMessage({
-      target:"offscreen",
-      type:message.playing?"RIKKEI_OFFSCREEN_RESUME":"RIKKEI_OFFSCREEN_PAUSE"
-    }).catch(()=>{});
+  if(message?.type==="RIKKEI_VIDEO_PLAYBACK"){
+    (async()=>{
+      const saved=await chrome.storage.session.get("rikkeiCaptureTabId");
+      const activeCaptureTabId=captureTabId??saved.rikkeiCaptureTabId;
+      if(sender.tab?.id!==activeCaptureTabId) return;
+      await chrome.runtime.sendMessage({
+        target:"offscreen",
+        type:message.playing?"RIKKEI_OFFSCREEN_RESUME":"RIKKEI_OFFSCREEN_PAUSE"
+      }).catch(()=>{});
+    })();
   }
   if(message?.type==="RIKKEI_STOP_CAPTURE"){
     chrome.runtime.sendMessage({target:"offscreen",type:"RIKKEI_OFFSCREEN_STOP"})
-      .then(result=>{
-        if(result?.ok) captureTabId=null;
+      .then(async result=>{
+        if(result?.ok){
+          captureTabId=null;
+          await chrome.storage.session.remove("rikkeiCaptureTabId");
+        }
         sendResponse(result||{ok:false,error:"Không nhận được phản hồi từ bộ thu âm."});
       })
       .catch(error=>sendResponse({ok:false,error:error.message}));
